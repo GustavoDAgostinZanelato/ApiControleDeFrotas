@@ -5,9 +5,11 @@ import java.util.List;
 
 import com.example.demo.model.CategoriaCnh;
 import com.example.demo.model.Motorista;
+import com.example.demo.model.Rota;
 import com.example.demo.model.StatusVeiculo;
 import com.example.demo.model.Veiculo;
 import com.example.demo.repository.MotoristaRepository;
+import com.example.demo.repository.RotaRepository;
 import com.example.demo.repository.VeiculoRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
@@ -17,7 +19,8 @@ import org.springframework.context.annotation.Configuration;
 public class SeedConfig {
 
     @Bean
-    CommandLineRunner seed(MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository) {
+    CommandLineRunner seed(MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository,
+                           RotaRepository rotaRepository) {
         return args -> {
             if (motoristaRepository.count() == 0) {
                 motoristaRepository.saveAll(List.of(
@@ -46,7 +49,29 @@ public class SeedConfig {
                         veiculo("STU4567", "DAF XF", 2022, 26000.0, StatusVeiculo.DISPONIVEL),
                         veiculo("VWX8Y90", "Fiat Fiorino", 2023, 650.0, StatusVeiculo.DISPONIVEL)));
             }
+
+            if (rotaRepository.count() == 0) {
+                rotaRepository.saveAll(List.of(
+                        rota("São Paulo", "Rio de Janeiro", 430.0, 6.5, true),
+                        rota("São Paulo", "Curitiba", 410.0, 6.0, true),
+                        rota("Curitiba", "Florianópolis", 300.0, 4.5, true),
+                        rota("Florianópolis", "Porto Alegre", 470.0, 6.5, true),
+                        rota("Belo Horizonte", "São Paulo", 590.0, 8.0, true),
+                        rota("Rio de Janeiro", "Belo Horizonte", 440.0, 6.5, true),
+                        rota("Porto Alegre", "Curitiba", 710.0, 10.0, false),
+                        rota("Brasília", "Goiânia", 210.0, 3.0, true)));
+            }
         };
+    }
+
+    private Rota rota(String origem, String destino, double distanciaKm, double duracaoHoras, boolean ativa) {
+        Rota r = new Rota();
+        r.setOrigem(origem);
+        r.setDestino(destino);
+        r.setDistanciaKm(distanciaKm);
+        r.setDuracaoEstimadaHoras(duracaoHoras);
+        r.setAtiva(ativa);
+        return r;
     }
 
     private Veiculo veiculo(String placa, String modelo, int anoFabricacao, double capacidadeKg,
