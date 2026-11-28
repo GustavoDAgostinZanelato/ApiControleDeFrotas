@@ -32,11 +32,8 @@ build/
 ### VS Code ###
 .vscode/
 
-### H2 Database ###
-logistica*.db
-*.mv.db
-*.trace.db
-produtos.db*
+### Configuração local (senha do banco) ###
+application-local.properties
 
 ### Logs ###
 *.log
