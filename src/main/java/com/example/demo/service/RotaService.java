@@ -1,6 +1,5 @@
 package com.example.demo.service;
 
-import java.util.UUID;
 
 import com.example.demo.dto.RotaRequestDto;
 import com.example.demo.dto.RotaResponseDto;
@@ -9,6 +8,7 @@ import com.example.demo.exception.RecursoNaoEncontradoException;
 import com.example.demo.mapper.RotaMapper;
 import com.example.demo.model.Rota;
 import com.example.demo.repository.RotaRepository;
+import com.example.demo.repository.ViagemRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -22,9 +22,12 @@ public class RotaService {
     private final RotaRepository repository;
     private final RotaMapper mapper;
 
-    public RotaService(RotaRepository repository, RotaMapper mapper) {
+    private final ViagemRepository viagemRepository;
+
+    public RotaService(RotaRepository repository, RotaMapper mapper, ViagemRepository viagemRepository) {
         this.repository = repository;
         this.mapper = mapper;
+        this.viagemRepository = viagemRepository;
     }
 
     @Transactional(readOnly = true)
@@ -46,7 +49,7 @@ public class RotaService {
     }
 
     @Transactional(readOnly = true)
-    public RotaResponseDto buscar(UUID id) {
+    public RotaResponseDto buscar(Long id) {
         return mapper.toDto(buscarEntidade(id));
     }
 
@@ -59,7 +62,7 @@ public class RotaService {
     }
 
     @Transactional
-    public RotaResponseDto atualizar(UUID id, RotaRequestDto dto) {
+    public RotaResponseDto atualizar(Long id, RotaRequestDto dto) {
         Rota rota = buscarEntidade(id);
         validarUnicidade(dto, id);
         mapper.atualizar(rota, dto);
@@ -70,18 +73,23 @@ public class RotaService {
     }
 
     @Transactional
-    public void remover(UUID id) {
-        repository.delete(buscarEntidade(id));
+    public void remover(Long id) {
+        Rota rota = buscarEntidade(id);
+        if (viagemRepository.existsByRotaId(id)) {
+            throw new ConflitoException("Não é possível excluir a rota " + rota.getOrigem() + " - "
+                    + rota.getDestino() + ": ela possui viagens");
+        }
+        repository.delete(rota);
     }
 
     // Também usado pela Viagem para localizar a rota (404 se não existir).
-    public Rota buscarEntidade(UUID id) {
+    public Rota buscarEntidade(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException(RECURSO, id));
     }
 
     // idAtual é o id da própria rota no PUT (para ela não conflitar consigo mesma).
-    private void validarUnicidade(RotaRequestDto dto, UUID idAtual) {
+    private void validarUnicidade(RotaRequestDto dto, Long idAtual) {
         String origem = dto.origem().trim();
         String destino = dto.destino().trim();
         repository.findByOrigemIgnoreCaseAndDestinoIgnoreCase(origem, destino).ifPresent(outra -> {

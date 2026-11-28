@@ -1,7 +1,6 @@
 package com.example.demo.service;
 
 import java.time.LocalDate;
-import java.util.UUID;
 
 import com.example.demo.dto.MotoristaRequestDto;
 import com.example.demo.dto.MotoristaResponseDto;
@@ -10,6 +9,7 @@ import com.example.demo.exception.RecursoNaoEncontradoException;
 import com.example.demo.mapper.MotoristaMapper;
 import com.example.demo.model.Motorista;
 import com.example.demo.repository.MotoristaRepository;
+import com.example.demo.repository.ViagemRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -23,9 +23,13 @@ public class MotoristaService {
     private final MotoristaRepository repository;
     private final MotoristaMapper mapper;
 
-    public MotoristaService(MotoristaRepository repository, MotoristaMapper mapper) {
+    private final ViagemRepository viagemRepository;
+
+    public MotoristaService(MotoristaRepository repository, MotoristaMapper mapper,
+                            ViagemRepository viagemRepository) {
         this.repository = repository;
         this.mapper = mapper;
+        this.viagemRepository = viagemRepository;
     }
 
     @Transactional(readOnly = true)
@@ -43,7 +47,7 @@ public class MotoristaService {
     }
 
     @Transactional(readOnly = true)
-    public MotoristaResponseDto buscar(UUID id) {
+    public MotoristaResponseDto buscar(Long id) {
         return mapper.toDto(buscarEntidade(id));
     }
 
@@ -57,7 +61,7 @@ public class MotoristaService {
     }
 
     @Transactional
-    public MotoristaResponseDto atualizar(UUID id, MotoristaRequestDto dto) {
+    public MotoristaResponseDto atualizar(Long id, MotoristaRequestDto dto) {
         Motorista motorista = buscarEntidade(id);
         validarUnicidade(dto, id);
         mapper.atualizar(motorista, dto);
@@ -68,17 +72,22 @@ public class MotoristaService {
     }
 
     @Transactional
-    public void remover(UUID id) {
-        repository.delete(buscarEntidade(id));
+    public void remover(Long id) {
+        Motorista motorista = buscarEntidade(id);
+        if (viagemRepository.existsByMotoristaId(id)) {
+            throw new ConflitoException("Não é possível excluir o motorista " + motorista.getNome() + ": ele possui viagens");
+        }
+        repository.delete(motorista);
     }
 
-    private Motorista buscarEntidade(UUID id) {
+    // Também usado pela Viagem para localizar o motorista (404 se não existir).
+    public Motorista buscarEntidade(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException(RECURSO, id));
     }
 
     // idAtual é o id do próprio motorista no PUT (para ele não conflitar consigo mesmo).
-    private void validarUnicidade(MotoristaRequestDto dto, UUID idAtual) {
+    private void validarUnicidade(MotoristaRequestDto dto, Long idAtual) {
         repository.findByCpf(dto.cpf()).ifPresent(outro -> {
             if (!outro.getId().equals(idAtual)) {
                 throw new ConflitoException("Já existe um motorista com o CPF " + dto.cpf());

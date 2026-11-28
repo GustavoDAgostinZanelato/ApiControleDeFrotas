@@ -1,9 +1,8 @@
 package com.example.demo.exception;
 
-import java.util.UUID;
 
 public class RecursoNaoEncontradoException extends RuntimeException {
-    public RecursoNaoEncontradoException(String recurso, UUID id) {
-        super(recurso + " não encontrado: " + id);
+    public RecursoNaoEncontradoException(String recurso, Long id) {
+        super("Registro de " + recurso + " não encontrado: id " + id);
     }
 }

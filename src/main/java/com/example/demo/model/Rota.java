@@ -1,6 +1,5 @@
 package com.example.demo.model;
 
-import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,8 +17,8 @@ public class Rota {
     // Definição das propriedades da classe Rota
     //-----------------------------------------------------------------
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
     @Column(nullable = false)
     private String origem;
@@ -39,7 +38,7 @@ public class Rota {
     }
 
     // Id da rota
-    public UUID getId() {
+    public Long getId() {
         return id;
     }
 

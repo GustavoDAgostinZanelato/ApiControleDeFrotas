@@ -1,16 +1,20 @@
 package com.example.demo.config;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import com.example.demo.model.CategoriaCnh;
 import com.example.demo.model.Motorista;
 import com.example.demo.model.Rota;
 import com.example.demo.model.StatusVeiculo;
+import com.example.demo.model.StatusViagem;
 import com.example.demo.model.Veiculo;
+import com.example.demo.model.Viagem;
 import com.example.demo.repository.MotoristaRepository;
 import com.example.demo.repository.RotaRepository;
 import com.example.demo.repository.VeiculoRepository;
+import com.example.demo.repository.ViagemRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,7 +24,7 @@ public class SeedConfig {
 
     @Bean
     CommandLineRunner seed(MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository,
-                           RotaRepository rotaRepository) {
+                           RotaRepository rotaRepository, ViagemRepository viagemRepository) {
         return args -> {
             if (motoristaRepository.count() == 0) {
                 motoristaRepository.saveAll(List.of(
@@ -61,7 +65,53 @@ public class SeedConfig {
                         rota("Porto Alegre", "Curitiba", 710.0, 10.0, false),
                         rota("Brasília", "Goiânia", 210.0, 3.0, true)));
             }
+
+            if (viagemRepository.count() == 0) {
+                LocalDateTime hoje = LocalDate.now().atTime(8, 0);
+                viagemRepository.saveAll(List.of(
+                        viagem(rotaRepository, veiculoRepository, motoristaRepository,
+                                "São Paulo", "Rio de Janeiro", "ABC1234", "11111111111",
+                                18000.0, hoje.minusDays(10), hoje.minusDays(10).plusHours(7),
+                                hoje.minusDays(10).plusHours(8), StatusViagem.CONCLUIDA),
+                        viagem(rotaRepository, veiculoRepository, motoristaRepository,
+                                "Curitiba", "Florianópolis", "DEF5G67", "22222222222",
+                                20000.0, hoje.minusDays(3), hoje.minusDays(3).plusHours(5),
+                                hoje.minusDays(3).plusHours(5), StatusViagem.CONCLUIDA),
+                        viagem(rotaRepository, veiculoRepository, motoristaRepository,
+                                "Belo Horizonte", "São Paulo", "GHI9012", "33333333333",
+                                15000.0, hoje.minusHours(4), hoje.plusHours(4),
+                                null, StatusViagem.EM_ANDAMENTO),
+                        viagem(rotaRepository, veiculoRepository, motoristaRepository,
+                                "Brasília", "Goiânia", "JKL3M45", "44444444444",
+                                2000.0, hoje.plusDays(2), hoje.plusDays(2).plusHours(4),
+                                null, StatusViagem.AGENDADA),
+                        viagem(rotaRepository, veiculoRepository, motoristaRepository,
+                                "São Paulo", "Curitiba", "STU4567", "88888888888",
+                                22000.0, hoje.plusDays(5), hoje.plusDays(5).plusHours(7),
+                                null, StatusViagem.AGENDADA),
+                        viagem(rotaRepository, veiculoRepository, motoristaRepository,
+                                "Florianópolis", "Porto Alegre", "VWX8Y90", "10101010101",
+                                500.0, hoje.minusDays(6), hoje.minusDays(6).plusHours(7),
+                                null, StatusViagem.CANCELADA)));
+            }
         };
+    }
+
+    // Monta uma viagem buscando rota, veículo e motorista já cadastrados.
+    private Viagem viagem(RotaRepository rotaRepository, VeiculoRepository veiculoRepository,
+                          MotoristaRepository motoristaRepository, String origem, String destino,
+                          String placa, String cpf, double cargaKg, LocalDateTime saida,
+                          LocalDateTime chegadaPrevista, LocalDateTime chegada, StatusViagem status) {
+        Viagem v = new Viagem();
+        v.setRota(rotaRepository.findByOrigemIgnoreCaseAndDestinoIgnoreCase(origem, destino).orElseThrow());
+        v.setVeiculo(veiculoRepository.findByPlaca(placa).orElseThrow());
+        v.setMotorista(motoristaRepository.findByCpf(cpf).orElseThrow());
+        v.setCargaKg(cargaKg);
+        v.setDataSaida(saida);
+        v.setDataChegadaPrevista(chegadaPrevista);
+        v.setDataChegada(chegada);
+        v.setStatus(status);
+        return v;
     }
 
     private Rota rota(String origem, String destino, double distanciaKm, double duracaoHoras, boolean ativa) {

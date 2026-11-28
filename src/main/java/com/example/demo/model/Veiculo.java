@@ -1,7 +1,6 @@
 package com.example.demo.model;
 
 import java.time.LocalDate;
-import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -19,8 +18,8 @@ public class Veiculo {
     // Definição das propriedades da classe Veiculo
     //-----------------------------------------------------------------
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
     @Column(unique = true, nullable = false)
     private String placa;
@@ -41,7 +40,7 @@ public class Veiculo {
     public Veiculo() {
     }
 
-    public UUID getId() {
+    public Long getId() {
         return id;
     }
 

@@ -1,10 +1,12 @@
 package com.example.demo.controller;
 
-import java.util.UUID;
-
 import com.example.demo.dto.MotoristaRequestDto;
 import com.example.demo.dto.MotoristaResponseDto;
 import com.example.demo.service.MotoristaService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -24,6 +26,7 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/motoristas")
+@Tag(name = "Motoristas", description = "Cadastro dos motoristas da empresa")
 public class MotoristaController {
     private final MotoristaService service;
 
@@ -31,34 +34,61 @@ public class MotoristaController {
         this.service = service;
     }
 
+    @Operation(summary = "Lista motoristas",
+            description = "Lista paginada (page, size, sort), com filtros opcionais por nome e situação. Ordenação padrão: nome.")
+    @ApiResponse(responseCode = "200", description = "Página de motoristas")
+    @ApiResponse(responseCode = "400", description = "Parâmetro inválido (ex.: sort por campo inexistente)")
     @GetMapping
     public Page<MotoristaResponseDto> listar(
+            @Parameter(description = "Parte do nome (sem diferenciar maiúsculas)")
             @RequestParam(required = false) String nome,
+            @Parameter(description = "true = só ativos; false = só inativos")
             @RequestParam(required = false) Boolean ativo,
             @PageableDefault(size = 10, sort = "nome") Pageable pageable) {
         return service.listar(nome, ativo, pageable);
     }
 
+    @Operation(summary = "Busca um motorista pelo id")
+    @ApiResponse(responseCode = "200", description = "Motorista encontrado")
+    @ApiResponse(responseCode = "400", description = "Id inválido (não numérico)")
+    @ApiResponse(responseCode = "404", description = "Motorista não existe")
     @GetMapping("/{id}")
-    public MotoristaResponseDto detalhar(@PathVariable UUID id) {
+    public MotoristaResponseDto detalhar(
+            @Parameter(description = "Id do motorista") @PathVariable Long id) {
         return service.buscar(id);
     }
 
+    @Operation(summary = "Cadastra um motorista",
+            description = "Cria um novo motorista. O id é gerado automaticamente pelo banco: não informe o id no corpo.")
+    @ApiResponse(responseCode = "201", description = "Motorista criado")
+    @ApiResponse(responseCode = "400", description = "Campos obrigatórios ausentes ou em formato inválido")
+    @ApiResponse(responseCode = "409", description = "CPF ou CNH já cadastrados")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public MotoristaResponseDto criar(@RequestBody @Valid MotoristaRequestDto dto) {
         return service.criar(dto);
     }
 
+    @Operation(summary = "Atualiza um motorista existente",
+            description = "Substitui os dados do motorista indicado pelo id da URL. O motorista precisa existir; para cadastrar um novo, use POST. O campo 'ativo' só é alterado se for informado.")
+    @ApiResponse(responseCode = "200", description = "Motorista atualizado")
+    @ApiResponse(responseCode = "400", description = "Campos ausentes ou em formato inválido")
+    @ApiResponse(responseCode = "404", description = "Motorista não existe")
+    @ApiResponse(responseCode = "409", description = "CPF ou CNH já pertencem a outro motorista")
     @PutMapping("/{id}")
-    public MotoristaResponseDto atualizar(@PathVariable UUID id,
-                                          @RequestBody @Valid MotoristaRequestDto dto) {
+    public MotoristaResponseDto atualizar(
+            @Parameter(description = "Id do motorista a atualizar") @PathVariable Long id,
+            @RequestBody @Valid MotoristaRequestDto dto) {
         return service.atualizar(id, dto);
     }
 
+    @Operation(summary = "Exclui um motorista")
+    @ApiResponse(responseCode = "204", description = "Motorista excluído")
+    @ApiResponse(responseCode = "404", description = "Motorista não existe")
+    @ApiResponse(responseCode = "409", description = "Motorista possui viagens e não pode ser excluído")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void remover(@PathVariable UUID id) {
+    public void remover(@Parameter(description = "Id do motorista") @PathVariable Long id) {
         service.remover(id);
     }
 }

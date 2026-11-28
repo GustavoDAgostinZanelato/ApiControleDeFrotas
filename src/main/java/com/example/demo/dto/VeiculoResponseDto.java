@@ -1,12 +1,11 @@
 package com.example.demo.dto;
 
 import java.time.LocalDate;
-import java.util.UUID;
 
 import com.example.demo.model.StatusVeiculo;
 
 public record VeiculoResponseDto(
-        UUID id,
+        Long id,
         String placa,
         String modelo,
         Integer anoFabricacao,
