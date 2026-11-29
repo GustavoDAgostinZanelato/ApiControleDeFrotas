@@ -434,7 +434,7 @@ Antes, cada consulta devolvia o corpo completo, mesmo quando nada havia mudado d
 - [x] O cliente envia `If-None-Match`; se o recurso não mudou, a resposta é `304 Not Modified` sem corpo.
 - [x] Criar, atualizar ou excluir um veículo (ou motorista) muda o `ETag` correspondente.
 
-Issue: [#1](https://github.com/GustavoDAgostinZanelato/ApiControleDeFrotas/issues/1) · Pull request: _(link do PR)_
+Issue: [#1](https://github.com/GustavoDAgostinZanelato/ApiControleDeFrotas/issues/1) · Pull request: [#2](https://github.com/GustavoDAgostinZanelato/ApiControleDeFrotas/pull/2)
 
 ### Implementação
 
