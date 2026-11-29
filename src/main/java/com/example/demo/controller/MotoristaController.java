@@ -5,6 +5,7 @@ import com.example.demo.dto.MotoristaResponseDto;
 import com.example.demo.service.MotoristaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.Page;
@@ -35,9 +36,12 @@ public class MotoristaController {
     }
 
     @Operation(summary = "Lista motoristas",
-            description = "Lista paginada (page, size, sort), com filtros opcionais por nome e situação. Ordenação padrão: nome.")
+            description = "Lista paginada (page, size, sort), com filtros opcionais por nome e situação. Ordenação padrão: nome. A resposta traz ETag e Cache-Control: no-cache; com If-None-Match igual ao ETag atual, retorna 304 (sem corpo).")
     @ApiResponse(responseCode = "200", description = "Página de motoristas")
     @ApiResponse(responseCode = "400", description = "Parâmetro inválido (ex.: sort por campo inexistente)")
+    @ApiResponse(responseCode = "304", description = "Não modificado: If-None-Match igual ao ETag atual (sem corpo)")
+    @Parameter(in = ParameterIn.HEADER, name = "If-None-Match", required = false,
+            description = "ETag recebido na leitura anterior (com as aspas). Se o dado não mudou, a resposta é 304 sem corpo.")
     @GetMapping
     public Page<MotoristaResponseDto> listar(
             @Parameter(description = "Parte do nome (sem diferenciar maiúsculas)")
@@ -51,7 +55,10 @@ public class MotoristaController {
     @Operation(summary = "Busca um motorista pelo id")
     @ApiResponse(responseCode = "200", description = "Motorista encontrado")
     @ApiResponse(responseCode = "400", description = "Id inválido (não numérico)")
+    @ApiResponse(responseCode = "304", description = "Não modificado: If-None-Match igual ao ETag atual (sem corpo)")
     @ApiResponse(responseCode = "404", description = "Motorista não existe")
+    @Parameter(in = ParameterIn.HEADER, name = "If-None-Match", required = false,
+            description = "ETag recebido na leitura anterior (com as aspas). Se o dado não mudou, a resposta é 304 sem corpo.")
     @GetMapping("/{id}")
     public MotoristaResponseDto detalhar(
             @Parameter(description = "Id do motorista") @PathVariable Long id) {

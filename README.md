@@ -420,6 +420,79 @@ Os testes usam um H2 em memória e não dependem do PostgreSQL.
 .\mvnw.cmd test
 ```
 
-## Carta-desafio (a completar na entrega final)
+## Carta-desafio: cache HTTP (ETag) para veículos e motoristas
 
-- [ ] História de usuário, critérios de aceite, implementação e endpoints
+### História de usuário
+
+> Como **sistema de despacho que consulta a frota o tempo todo**, quero **reaproveitar os dados de veículos e motoristas que mudam pouco**, para que eu **monte viagens com menos tráfego e latência**.
+
+Antes, cada consulta devolvia o corpo completo, mesmo quando nada havia mudado desde a última leitura.
+
+### Critérios de aceite
+
+- [x] `GET /veiculos`, `GET /veiculos/{id}`, `GET /motoristas` e `GET /motoristas/{id}` retornam `ETag` e `Cache-Control`.
+- [x] O cliente envia `If-None-Match`; se o recurso não mudou, a resposta é `304 Not Modified` sem corpo.
+- [x] Criar, atualizar ou excluir um veículo (ou motorista) muda o `ETag` correspondente.
+
+Issue: [#1](https://github.com/GustavoDAgostinZanelato/ApiControleDeFrotas/issues/1) · Pull request: _(link do PR)_
+
+### Implementação
+
+Abordagem escolhida: **ETag + If-None-Match** (cache HTTP, sem Redis e sem cache de aplicação). Tudo está em `config/HttpCacheConfig.java`, que registra dois filtros restritos às URLs `/veiculos/**` e `/motoristas/**`:
+
+| Filtro | Função |
+|---|---|
+| `ShallowEtagHeaderFilter` (Spring) | Calcula um hash (MD5) do corpo da resposta de cada GET e o envia no cabeçalho `ETag`. Se o cliente mandou `If-None-Match` com o mesmo valor, troca a resposta por `304` sem corpo. |
+| `cacheControlFilter` | Define `Cache-Control: no-cache` nos GETs: o cliente pode guardar a resposta, mas deve validá-la com o servidor (`If-None-Match`) antes de reutilizá-la. |
+
+Como o ETag é derivado do conteúdo, **qualquer POST, PUT ou DELETE que altere os dados muda o ETag** na leitura seguinte, sem código de invalidação. O ETag da lista também muda quando um registro é criado ou excluído. Os métodos de escrita não recebem ETag.
+
+Decisões e limitações:
+
+- `no-cache` (e não `max-age`) foi escolhido de propósito: com `max-age` o cliente poderia usar um veículo desatualizado sem perguntar ao servidor, o que contradiria o critério de que a escrita invalida o ETag.
+- O servidor **ainda consulta o banco** a cada GET para calcular o hash. A economia é de tráfego (o `304` não tem corpo), não de leitura no banco. Evoluir para um ETag calculado a partir de um contador de versão evitaria também a ida ao banco.
+- Os endpoints de rotas e viagens não foram alterados.
+
+### Endpoints afetados
+
+| Tipo | Endpoints | Comportamento |
+|---|---|---|
+| Leitura | `GET /veiculos`, `GET /veiculos/{id}`, `GET /motoristas`, `GET /motoristas/{id}` | `200` com `ETag` e `Cache-Control: no-cache`; `304` sem corpo se `If-None-Match` for igual ao ETag atual |
+| Escrita (invalida) | `POST`, `PUT /{id}` e `DELETE /{id}` em `/veiculos` e `/motoristas` | Mudam o ETag da leitura seguinte |
+
+O `304` também está documentado no Swagger (`/swagger-ui.html`).
+
+### Como testar
+
+Primeira leitura (`200`, guarde o valor do `ETag`):
+
+```bash
+curl -i http://localhost:8080/veiculos/1
+```
+
+Segunda leitura enviando o ETag (`304`, sem corpo):
+
+```bash
+curl -i -H 'If-None-Match: "<ETag recebido>"' http://localhost:8080/veiculos/1
+```
+
+Alteração e nova leitura (`200` com ETag **diferente**):
+
+```bash
+curl -i -X PUT http://localhost:8080/veiculos/1   -H 'Content-Type: application/json'   -d '{"placa":"ABC1D23","modelo":"Modelo atualizado","anoFabricacao":2022,"capacidadeKg":5000}'
+curl -i http://localhost:8080/veiculos/1
+```
+
+Testes automatizados (`VeiculoCacheHttpTest` e `MotoristaCacheHttpTest`, H2 em memória): `.\mvnw.cmd test`.
+
+### Evidências
+
+Evidência manual feita no Swagger com `GET /veiculos/1` (os demais endpoints estão cobertos pelos testes automatizados).
+
+| Passo | Resultado esperado | Imagem |
+|---|---|---|
+| 1. Primeira leitura | `200` com `ETag` e `Cache-Control` | ![Request sem ETag](docs/img/cache1%20-%20Request%20sem%20Etag.png) |
+| 2. Leitura com `If-None-Match` | `304 Not Modified`, sem corpo | ![Request com ETag](docs/img/cache2%20-%20Request%20com%20Etag.png) |
+| 3. Alteração do veículo (`PUT`) | `200` com os dados atualizados | ![Alterado status do veículo](docs/img/cache3%20-%20Alterado%20Status%20do%20Veiculo.png) |
+| 4. Nova leitura após o `PUT` | `200` com `ETag` **diferente** | ![ETag novo](docs/img/cache4%20-%20Etag%20Novo.png) |
+| 5. Testes automatizados | `VeiculoCacheHttpTest` e `MotoristaCacheHttpTest` passando | ![Execução dos testes](docs/img/Execucao%20dos%20Testes.png) |
